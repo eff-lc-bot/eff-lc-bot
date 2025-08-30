@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  # NoneBot2 机器人服务
+  bot:
+    build: .
+    container_name: eff-lc-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+    ports:
+      - "8080:8080"
+    depends_on:
+      - gocqhttp
+    networks:
+      - bot-network
+
+  # Go-CQHttp 服务
+  gocqhttp:
+    image: silicer/go-cqhttp:latest
+    container_name: gocqhttp
+    restart: unless-stopped
+    volumes:
+      - ./gocqhttp:/data
+    ports:
+      - "9000:9000"  # HTTP API端口
+      - "9001:9001"  # WebSocket端口
+    networks:
+      - bot-network
+
+networks:
+  bot-network:
+    driver: bridge
+
+volumes:
+  data: 
