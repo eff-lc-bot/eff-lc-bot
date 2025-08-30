@@ -1,0 +1,59 @@
+# 环境变量文件
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+pip-wheel-metadata/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# 虚拟环境
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 数据文件
+data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Go-CQHttp
+gocqhttp/config.yml
+gocqhttp/data/
+gocqhttp/logs/
+gocqhttp/device.json
+gocqhttp/session.token
+
+# 日志文件
+logs/
+*.log
+
+# 临时文件
+.tmp/
+temp/
