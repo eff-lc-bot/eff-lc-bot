@@ -1,135 +1,312 @@
-from sqlalchemy import select, update, delete
-from sqlalchemy.orm import selectinload
-from typing import List, Optional, Dict
+from typing import Dict, List, Optional
 from datetime import date, datetime
-import json
-
-from bot.database import get_session, User, DailyRecord
+from loguru import logger
+from bot.database.models import DatabaseManager
+from bot.services.leetcode_service import LeetCodeService
 
 
 class UserService:
     """用户服务类"""
     
-    @staticmethod
-    async def bind_user(qq_id: str, leetcode_id: str) -> Dict[str, str]:
-        """绑定用户QQ号与力扣ID"""
-        async with get_session() as session:
-            try:
-                # 检查是否已经绑定
-                result = await session.execute(
-                    select(User).where(User.qq_id == qq_id)
-                )
-                existing_user = result.scalar_one_or_none()
-                
-                if existing_user:
-                    # 更新绑定
-                    existing_user.leetcode_id = leetcode_id
-                    existing_user.updated_at = datetime.now()
-                    existing_user.is_active = True
-                    await session.commit()
-                    return {"status": "success", "message": f"更新绑定成功！QQ {qq_id} -> 力扣 {leetcode_id}"}
-                else:
-                    # 新建绑定
-                    new_user = User(
-                        qq_id=qq_id,
-                        leetcode_id=leetcode_id
-                    )
-                    session.add(new_user)
-                    await session.commit()
-                    return {"status": "success", "message": f"绑定成功！QQ {qq_id} -> 力扣 {leetcode_id}"}
-                    
-            except Exception as e:
-                await session.rollback()
-                return {"status": "error", "message": f"绑定失败：{str(e)}"}
+    def __init__(self, db_manager: DatabaseManager, leetcode_service: LeetCodeService):
+        self.db = db_manager
+        self.leetcode = leetcode_service
     
-    @staticmethod
-    async def unbind_user(qq_id: str) -> Dict[str, str]:
+    async def bind_user(self, qq_id: str, leetcode_id: str) -> Dict[str, str]:
+        """绑定用户"""
+        try:
+            # 检查力扣用户是否存在
+            if not await self.leetcode.check_user_exists(leetcode_id):
+                return {
+                    "success": False,
+                    "message": f"力扣用户 {leetcode_id} 不存在，请检查用户名是否正确"
+                }
+            
+            # 检查该力扣ID是否已被其他QQ号绑定
+            existing_user = await self.db.get_user_by_leetcode_id(leetcode_id)
+            if existing_user and existing_user["qq_id"] != qq_id:
+                return {
+                    "success": False,
+                    "message": f"力扣ID {leetcode_id} 已被其他用户绑定"
+                }
+            
+            # 添加或更新用户绑定
+            success = await self.db.add_user(qq_id, leetcode_id)
+            if success:
+                return {
+                    "success": True,
+                    "message": f"绑定成功！QQ {qq_id} 已绑定力扣账号 {leetcode_id}"
+                }
+            else:
+                return {
+                    "success": False,
+                    "message": "绑定失败，请稍后重试"
+                }
+                
+        except Exception as e:
+            logger.error(f"绑定用户失败: {e}")
+            return {
+                "success": False,
+                "message": "绑定过程中出现错误，请稍后重试"
+            }
+    
+    async def unbind_user(self, qq_id: str) -> Dict[str, str]:
         """解绑用户"""
-        async with get_session() as session:
-            try:
-                result = await session.execute(
-                    select(User).where(User.qq_id == qq_id)
-                )
-                user = result.scalar_one_or_none()
+        try:
+            # 检查用户是否存在
+            user = await self.db.get_user(qq_id)
+            if not user:
+                return {
+                    "success": False,
+                    "message": "您尚未绑定力扣账号"
+                }
+            
+            # 解绑用户
+            success = await self.db.remove_user(qq_id)
+            if success:
+                return {
+                    "success": True,
+                    "message": f"解绑成功！已解除与力扣账号 {user['leetcode_id']} 的绑定"
+                }
+            else:
+                return {
+                    "success": False,
+                    "message": "解绑失败，请稍后重试"
+                }
                 
-                if user:
-                    user.is_active = False
-                    await session.commit()
-                    return {"status": "success", "message": "解绑成功！"}
-                else:
-                    return {"status": "error", "message": "未找到绑定记录"}
+        except Exception as e:
+            logger.error(f"解绑用户失败: {e}")
+            return {
+                "success": False,
+                "message": "解绑过程中出现错误，请稍后重试"
+            }
+    
+    async def get_user_info(self, qq_id: str) -> Optional[Dict]:
+        """获取用户信息"""
+        try:
+            return await self.db.get_user(qq_id)
+        except Exception as e:
+            logger.error(f"获取用户信息失败: {e}")
+            return None
+    
+    async def get_user_leetcode_stats(self, qq_id: str = None, leetcode_id: str = None) -> Dict:
+        """获取用户的力扣统计信息"""
+        try:
+            target_leetcode_id = leetcode_id
+            
+            # 如果没有提供力扣ID，尝试通过QQ号获取
+            if not target_leetcode_id and qq_id:
+                user = await self.db.get_user(qq_id)
+                if not user:
+                    return {
+                        "success": False,
+                        "message": "您尚未绑定力扣账号，请先使用 /绑定 命令绑定"
+                    }
+                target_leetcode_id = user["leetcode_id"]
+            
+            if not target_leetcode_id:
+                return {
+                    "success": False,
+                    "message": "请提供力扣用户名"
+                }
+            
+            # 获取力扣统计信息
+            stats = await self.leetcode.get_user_stats(target_leetcode_id)
+            if "error" in stats:
+                return {
+                    "success": False,
+                    "message": f"获取 {target_leetcode_id} 的统计信息失败: {stats['error']}"
+                }
+            
+            return {
+                "success": True,
+                "data": stats
+            }
+            
+        except Exception as e:
+            logger.error(f"获取用户力扣统计失败: {e}")
+            return {
+                "success": False,
+                "message": "获取统计信息时出现错误，请稍后重试"
+            }
+    
+    async def check_daily_submissions(self, target_date: date = None) -> Dict[str, List]:
+        """检查所有用户的每日提交情况"""
+        if target_date is None:
+            target_date = date.today()
+        
+        try:
+            # 获取所有活跃用户
+            users = await self.db.get_all_active_users()
+            completed_users = []  # 已完成的用户
+            incomplete_users = []  # 未完成的用户
+            error_users = []  # 查询出错的用户
+            
+            for user in users:
+                qq_id = user["qq_id"]
+                leetcode_id = user["leetcode_id"]
+                
+                try:
+                    # 获取用户当日提交记录
+                    submissions = await self.leetcode.get_user_submissions(leetcode_id, target_date)
                     
-            except Exception as e:
-                await session.rollback()
-                return {"status": "error", "message": f"解绑失败：{str(e)}"}
-    
-    @staticmethod
-    async def get_all_active_users() -> List[User]:
-        """获取所有活跃用户"""
-        async with get_session() as session:
-            result = await session.execute(
-                select(User).where(User.is_active == True)
-            )
-            return result.scalars().all()
-    
-    @staticmethod
-    async def get_user_by_qq(qq_id: str) -> Optional[User]:
-        """根据QQ号获取用户"""
-        async with get_session() as session:
-            result = await session.execute(
-                select(User).where(User.qq_id == qq_id, User.is_active == True)
-            )
-            return result.scalar_one_or_none()
-    
-    @staticmethod
-    async def save_daily_record(qq_id: str, leetcode_id: str, target_date: date, 
-                               submissions_count: int, accepted_count: int, 
-                               problems_solved: List[str], has_daily_problem: bool = False):
-        """保存每日记录"""
-        async with get_session() as session:
-            try:
-                date_str = target_date.strftime("%Y-%m-%d")
-                
-                # 检查是否已有记录
-                result = await session.execute(
-                    select(DailyRecord).where(
-                        DailyRecord.qq_id == qq_id,
-                        DailyRecord.date == date_str
-                    )
-                )
-                existing_record = result.scalar_one_or_none()
-                
-                if existing_record:
-                    # 更新记录
-                    existing_record.submissions_count = submissions_count
-                    existing_record.accepted_count = accepted_count
-                    existing_record.problems_solved = json.dumps(problems_solved, ensure_ascii=False)
-                    existing_record.has_daily_problem = has_daily_problem
-                else:
-                    # 新建记录
-                    new_record = DailyRecord(
+                    if "error" in submissions:
+                        error_users.append({
+                            "qq_id": qq_id,
+                            "leetcode_id": leetcode_id,
+                            "error": submissions["error"]
+                        })
+                        continue
+                    
+                    ac_count = submissions["count"]
+                    
+                    # 更新数据库记录
+                    await self.db.add_daily_record(
                         qq_id=qq_id,
                         leetcode_id=leetcode_id,
-                        date=date_str,
-                        submissions_count=submissions_count,
-                        accepted_count=accepted_count,
-                        problems_solved=json.dumps(problems_solved, ensure_ascii=False),
-                        has_daily_problem=has_daily_problem
+                        date=target_date.strftime("%Y-%m-%d"),
+                        accepted_count=ac_count,
+                        problems_solved=",".join([s["titleSlug"] for s in submissions["submissions"]])
                     )
-                    session.add(new_record)
-                
-                await session.commit()
-                return True
-            except Exception as e:
-                await session.rollback()
-                return False
+                    
+                    # 分类用户
+                    user_info = {
+                        "qq_id": qq_id,
+                        "leetcode_id": leetcode_id,
+                        "ac_count": ac_count,
+                        "problems": [s["title"] for s in submissions["submissions"]]
+                    }
+                    
+                    if ac_count > 0:
+                        completed_users.append(user_info)
+                    else:
+                        incomplete_users.append(user_info)
+                        
+                except Exception as e:
+                    logger.error(f"检查用户 {leetcode_id} 提交记录失败: {e}")
+                    error_users.append({
+                        "qq_id": qq_id,
+                        "leetcode_id": leetcode_id,
+                        "error": str(e)
+                    })
+            
+            return {
+                "date": target_date.strftime("%Y-%m-%d"),
+                "completed": completed_users,
+                "incomplete": incomplete_users,
+                "errors": error_users,
+                "total_users": len(users)
+            }
+            
+        except Exception as e:
+            logger.error(f"检查每日提交情况失败: {e}")
+            return {
+                "date": target_date.strftime("%Y-%m-%d"),
+                "completed": [],
+                "incomplete": [],
+                "errors": [],
+                "total_users": 0,
+                "error": str(e)
+            }
     
-    @staticmethod
-    async def get_daily_records(target_date: date) -> List[DailyRecord]:
-        """获取指定日期的所有记录"""
-        async with get_session() as session:
-            date_str = target_date.strftime("%Y-%m-%d")
-            result = await session.execute(
-                select(DailyRecord).where(DailyRecord.date == date_str)
-            )
-            return result.scalars().all() 
+    async def get_user_recent_performance(self, qq_id: str, days: int = 7) -> Dict:
+        """获取用户最近几天的表现"""
+        try:
+            user = await self.db.get_user(qq_id)
+            if not user:
+                return {
+                    "success": False,
+                    "message": "您尚未绑定力扣账号"
+                }
+            
+            records = await self.db.get_user_recent_records(qq_id, days)
+            
+            # 统计信息
+            total_days = days
+            active_days = len(records)
+            total_problems = sum(record["accepted_count"] for record in records)
+            
+            return {
+                "success": True,
+                "data": {
+                    "username": user["leetcode_id"],
+                    "days": total_days,
+                    "active_days": active_days,
+                    "total_problems": total_problems,
+                    "average_daily": round(total_problems / max(active_days, 1), 2),
+                    "records": records
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"获取用户近期表现失败: {e}")
+            return {
+                "success": False,
+                "message": "获取数据时出现错误，请稍后重试"
+            }
+    
+    async def get_weekly_summary(self, weeks_back: int = 0) -> Dict:
+        """获取每周总结数据"""
+        try:
+            # 计算日期范围（过去7天）
+            from datetime import date, timedelta
+            
+            end_date = date.today() - timedelta(days=weeks_back * 7)
+            start_date = end_date - timedelta(days=6)
+            
+            start_date_str = start_date.strftime("%Y-%m-%d")
+            end_date_str = end_date.strftime("%Y-%m-%d")
+            
+            # 获取排行榜数据
+            leaderboard = await self.db.get_weekly_leaderboard(start_date_str, end_date_str)
+            
+            # 获取用户周统计
+            user_stats = await self.db.get_user_weekly_stats(start_date_str, end_date_str)
+            
+            # 获取所有用户（用于计算参与率）
+            all_users = await self.db.get_all_active_users()
+            
+            # 计算统计数据
+            total_users = len(all_users)
+            active_users = len([u for u in user_stats if u["active_days"] > 0])
+            total_problems = sum(u["total_problems"] for u in user_stats)
+            
+            # 计算平均数据
+            avg_problems_per_user = round(total_problems / max(active_users, 1), 2)
+            participation_rate = round(active_users / max(total_users, 1) * 100, 1)
+            
+            # 找出最活跃的用户
+            most_active_user = None
+            if user_stats:
+                most_active_user = max(user_stats, key=lambda x: x["active_days"])
+            
+            # 找出单日最高的用户
+            daily_champion = None
+            if user_stats:
+                daily_champion = max(user_stats, key=lambda x: x["max_daily_problems"])
+            
+            return {
+                "success": True,
+                "data": {
+                    "period": f"{start_date_str} 至 {end_date_str}",
+                    "start_date": start_date_str,
+                    "end_date": end_date_str,
+                    "leaderboard": leaderboard,
+                    "statistics": {
+                        "total_users": total_users,
+                        "active_users": active_users,
+                        "total_problems": total_problems,
+                        "avg_problems_per_user": avg_problems_per_user,
+                        "participation_rate": participation_rate,
+                        "most_active_user": most_active_user,
+                        "daily_champion": daily_champion
+                    }
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"获取每周总结失败: {e}")
+            return {
+                "success": False,
+                "message": "获取每周总结数据时出现错误，请稍后重试"
+            }

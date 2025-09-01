@@ -1,7 +1,7 @@
 version: '3.8'
 
 services:
-  # NoneBot2 机器人服务
+  # Lagrange Python机器人服务
   bot:
     build: .
     container_name: eff-lc-bot
@@ -10,29 +10,21 @@ services:
       - .env
     volumes:
       - ./data:/app/data
-    ports:
-      - "8080:8080"
-    depends_on:
-      - gocqhttp
-    networks:
-      - bot-network
+      - ./logs:/app/logs
+      - ./lagrange:/app/lagrange
+    environment:
+      - PYTHONPATH=/app
+      - PYTHONUNBUFFERED=1
+    # 如果需要网络访问，可以添加网络配置
+    # networks:
+    #   - bot-network
 
-  # Go-CQHttp 服务
-  gocqhttp:
-    image: silicer/go-cqhttp:latest
-    container_name: gocqhttp
-    restart: unless-stopped
-    volumes:
-      - ./gocqhttp:/data
-    ports:
-      - "9000:9000"  # HTTP API端口
-      - "9001:9001"  # WebSocket端口
-    networks:
-      - bot-network
+# 如果需要自定义网络
+# networks:
+#   bot-network:
+#     driver: bridge
 
-networks:
-  bot-network:
-    driver: bridge
-
+# 如果需要持久化数据卷
 volumes:
-  data: 
+  data:
+  logs:

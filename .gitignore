@@ -1,6 +1,3 @@
-# 环境变量文件
-.env
-
 # Python
 __pycache__/
 *.py[cod]
@@ -19,44 +16,52 @@ parts/
 sdist/
 var/
 wheels/
-pip-wheel-metadata/
-share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
 MANIFEST
 
-# 虚拟环境
-venv/
+# Virtual environment
+.env
+.venv
 env/
+venv/
 ENV/
+env.bak/
+venv.bak/
 
-# IDE
+# IDEs
 .vscode/
 .idea/
 *.swp
 *.swo
 
-# 数据文件
-data/
+# 数据库文件
 *.db
 *.sqlite
 *.sqlite3
-
-# Go-CQHttp (deprecated)
-# gocqhttp/config.yml
-# gocqhttp/data/
-# gocqhttp/logs/
-# gocqhttp/device.json
-# gocqhttp/session.token
-
-# Lagrange
-/lagrange/
 
 # 日志文件
 logs/
 *.log
 
+# 数据目录
+data/
+
+# Lagrange会话文件
+lagrange/
+*.keystore
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+.dockerignore
+
 # 临时文件
-.tmp/
-temp/
+*.tmp
+*.temp
+
+# Claude Code
+CLAUDE.md
