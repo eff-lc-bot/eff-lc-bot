@@ -43,12 +43,15 @@ data/
 *.sqlite
 *.sqlite3
 
-# Go-CQHttp
-gocqhttp/config.yml
-gocqhttp/data/
-gocqhttp/logs/
-gocqhttp/device.json
-gocqhttp/session.token
+# Go-CQHttp (deprecated)
+# gocqhttp/config.yml
+# gocqhttp/data/
+# gocqhttp/logs/
+# gocqhttp/device.json
+# gocqhttp/session.token
+
+# Lagrange
+/lagrange/
 
 # 日志文件
 logs/
