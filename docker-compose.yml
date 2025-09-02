@@ -1,0 +1,49 @@
+services:
+  # LeetCode Query API服务
+  leetcode-query:
+    build: ./leetcode-query
+    container_name: leetcode-query
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Lagrange Python机器人服务
+  bot:
+    build: .
+    container_name: eff-lc-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./lagrange:/app/lagrange
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
+    environment:
+      - PYTHONPATH=/app
+      - PYTHONUNBUFFERED=1
+      - LEETCODE_API_URL=http://leetcode-query:8000
+      - TZ=Asia/Shanghai
+    depends_on:
+      leetcode-query:
+        condition: service_healthy
+    # 如果需要网络访问，可以添加网络配置
+    # networks:
+    #   - bot-network
+
+# 如果需要自定义网络
+# networks:
+#   bot-network:
+#     driver: bridge
+
+# 如果需要持久化数据卷
+volumes:
+  data:
+  logs:

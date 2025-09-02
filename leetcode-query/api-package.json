@@ -1,0 +1,19 @@
+{
+    "name": "leetcode-query-api",
+    "version": "1.0.0",
+    "description": "Express API wrapper for LeetCode-Query",
+    "type": "module",
+    "main": "server.js",
+    "scripts": {
+        "start": "node server.js",
+        "build": "npm run build:lib && npm run start",
+        "build:lib": "cd /app && npm run build"
+    },
+    "dependencies": {
+        "express": "^4.18.2",
+        "eventemitter3": "^5.0.1",
+        "@fetch-impl/cross-fetch": "^1.0.0",
+        "@fetch-impl/fetcher": "^1.0.0",
+        "cross-fetch": "^4.0.0"
+    }
+}
