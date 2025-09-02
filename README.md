@@ -46,17 +46,15 @@
 
 ```bash
 # 克隆本项目
-git clone https://github.com/your-username/your-repo-name.git
-cd your-repo-name
+git clone https://github.com/eff-lc-bot/eff-lc-bot.git
+cd eff-lc-bot
 
 # 创建环境变量配置文件
-# 如果有.env.example文件，可以复制它：
-# cp .env.example .env
-# 或者直接创建新的.env文件：
-touch .env
+# 有.env.example文件，可以复制它
+cp .env.example .env
 
 # 使用你喜欢的编辑器编辑 .env 文件
-nano .env
+vim .env
 ```
 
 ### 3. 配置 `.env` 文件
