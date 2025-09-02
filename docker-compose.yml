@@ -1,6 +1,18 @@
-version: '3.8'
-
 services:
+  # LeetCode Query API服务
+  leetcode-query:
+    build: ./leetcode-query
+    container_name: leetcode-query
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
   # Lagrange Python机器人服务
   bot:
     build: .
@@ -15,6 +27,10 @@ services:
     environment:
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
+      - LEETCODE_API_URL=http://leetcode-query:8000
+    depends_on:
+      leetcode-query:
+        condition: service_healthy
     # 如果需要网络访问，可以添加网络配置
     # networks:
     #   - bot-network

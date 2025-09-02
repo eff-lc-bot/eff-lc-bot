@@ -4,6 +4,7 @@ from typing import Callable, Optional
 from loguru import logger
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
+from lagrange.client.message.elems import Text
 
 
 class ScheduleManager:
@@ -85,7 +86,7 @@ class TaskExecutor:
     def __init__(self, user_service, bot_instance, group_id: str):
         self.user_service = user_service
         self.bot = bot_instance
-        self.group_id = group_id
+        self.group_id = int(group_id)
     
     async def daily_check_task(self):
         """每日检查任务"""
@@ -181,8 +182,9 @@ class TaskExecutor:
     async def _send_group_message(self, message: str):
         """发送群消息的内部方法"""
         try:
-            # 这里需要根据lagrange-python的实际API调用方式调整
-            await self.bot.send_group_message(int(self.group_id), message)
+            # 使用lagrange-python的API发送群消息
+            if self.bot and self.bot.client and self.group_id:
+                await self.bot.client.send_group_message(self.group_id, [Text(message)])
         except Exception as e:
             logger.error(f"发送群消息失败: {e}")
 

@@ -16,11 +16,12 @@ class UserService:
         """绑定用户"""
         try:
             # 检查力扣用户是否存在
-            if not await self.leetcode.check_user_exists(leetcode_id):
-                return {
-                    "success": False,
-                    "message": f"力扣用户 {leetcode_id} 不存在，请检查用户名是否正确"
-                }
+            async with self.leetcode as lc:
+                if not await lc.check_user_exists(leetcode_id):
+                    return {
+                        "success": False,
+                        "message": f"力扣用户 {leetcode_id} 不存在，请检查用户名是否正确"
+                    }
             
             # 检查该力扣ID是否已被其他QQ号绑定
             existing_user = await self.db.get_user_by_leetcode_id(leetcode_id)
@@ -111,12 +112,13 @@ class UserService:
                 }
             
             # 获取力扣统计信息
-            stats = await self.leetcode.get_user_stats(target_leetcode_id)
-            if "error" in stats:
-                return {
-                    "success": False,
-                    "message": f"获取 {target_leetcode_id} 的统计信息失败: {stats['error']}"
-                }
+            async with self.leetcode as lc:
+                stats = await lc.get_user_stats(target_leetcode_id)
+                if "error" in stats:
+                    return {
+                        "success": False,
+                        "message": f"获取 {target_leetcode_id} 的统计信息失败: {stats['error']}"
+                    }
             
             return {
                 "success": True,
@@ -148,7 +150,8 @@ class UserService:
                 
                 try:
                     # 获取用户当日提交记录
-                    submissions = await self.leetcode.get_user_submissions(leetcode_id, target_date)
+                    async with self.leetcode as lc:
+                        submissions = await lc.get_user_submissions(leetcode_id, target_date)
                     
                     if "error" in submissions:
                         error_users.append({
