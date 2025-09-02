@@ -73,20 +73,24 @@ class LeetCodeService:
             
             for submission in submissions:
                 try:
-                    # 解析时间戳 (LeetCode-Query返回的是字符串格式的时间戳)
-                    timestamp_str = submission.get("timestamp", "0")
-                    timestamp = int(timestamp_str)
+                    # 解析时间戳 (LeetCode-Query返回的是submitTime字段)
+                    submit_time = submission.get("submitTime", 0)
+                    timestamp = int(submit_time)
                     submission_date = datetime.fromtimestamp(timestamp).date()
                     
-                    # 筛选指定日期且状态为Accepted的提交
-                    if (submission_date == target_date and 
-                        submission.get("statusDisplay") == "Accepted"):
+                    # 获取题目信息 (在question对象中)
+                    question = submission.get("question", {})
+                    
+                    # recent_submissions返回的都是AC的提交，所以无需检查状态
+                    # 只需要筛选指定日期的提交
+                    if submission_date == target_date:
                         daily_submissions.append({
-                            "title": submission.get("title", ""),
-                            "titleSlug": submission.get("titleSlug", ""),
+                            "title": question.get("title", ""),
+                            "titleSlug": question.get("titleSlug", ""),
                             "timestamp": timestamp,
-                            "status": submission.get("statusDisplay", ""),
-                            "lang": submission.get("lang", "")
+                            "status": "Accepted",  # recent_submissions都是AC提交
+                            "lang": submission.get("lang", ""),
+                            "submissionId": submission.get("submissionId", "")
                         })
                         
                 except (ValueError, TypeError, KeyError) as e:

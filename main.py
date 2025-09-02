@@ -156,11 +156,12 @@ async def init_schedule_service(lag_instance):
     global schedule_service
     
     try:
-        # 初始化定时任务
+        # 初始化定时任务，传入send_group_message函数
         schedule_service = ScheduleService(
             config,
             user_service,
-            lag_instance
+            lag_instance,
+            send_group_message  # 传入main.py中的发送消息函数
         )
         schedule_service.start()
         logger.info("定时任务服务启动完成")

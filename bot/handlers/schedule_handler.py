@@ -83,10 +83,11 @@ class ScheduleManager:
 class TaskExecutor:
     """任务执行器"""
     
-    def __init__(self, user_service, bot_instance, group_id: str):
+    def __init__(self, user_service, bot_instance, group_id: str, send_message_func=None):
         self.user_service = user_service
         self.bot = bot_instance
         self.group_id = int(group_id)
+        self.send_message_func = send_message_func
     
     async def daily_check_task(self):
         """每日检查任务"""
@@ -182,22 +183,31 @@ class TaskExecutor:
     async def _send_group_message(self, message: str):
         """发送群消息的内部方法"""
         try:
-            # 使用lagrange-python的API发送群消息
-            if self.bot and self.bot.client and self.group_id:
-                await self.bot.client.send_group_message(self.group_id, [Text(message)])
+            # 优先使用传入的send_message_func函数（来自main.py）
+            if self.send_message_func and self.bot and hasattr(self.bot, 'client') and self.bot.client:
+                await self.send_message_func(self.bot.client, self.group_id, message)
+            else:
+                logger.warning(f"无法发送消息 - send_message_func={self.send_message_func}, bot={self.bot is not None}, group_id={self.group_id}")
+                if self.bot:
+                    logger.info(f"Bot实例类型: {type(self.bot)}")
+                    logger.info(f"Bot是否有client属性: {hasattr(self.bot, 'client')}")
+                    if hasattr(self.bot, 'client'):
+                        logger.info(f"Client对象: {self.bot.client}")
         except Exception as e:
             logger.error(f"发送群消息失败: {e}")
+            import traceback
+            logger.error(f"异常详情: {traceback.format_exc()}")
 
 
 class ScheduleService:
     """调度服务"""
     
-    def __init__(self, config, user_service, bot_instance):
+    def __init__(self, config, user_service, bot_instance, send_message_func=None):
         self.config = config
         self.user_service = user_service
         self.bot = bot_instance
         self.manager = ScheduleManager()
-        self.executor = TaskExecutor(user_service, bot_instance, config.group_id)
+        self.executor = TaskExecutor(user_service, bot_instance, config.group_id, send_message_func)
     
     def setup_tasks(self):
         """设置所有定时任务"""

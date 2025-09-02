@@ -138,10 +138,20 @@ class UserService:
             target_date = date.today()
         
         try:
+            # 获取每日一题信息
+            daily_problem = None
+            async with self.leetcode as lc:
+                daily_problem_data = await lc.get_daily_problem()
+                if "error" not in daily_problem_data:
+                    daily_problem = {
+                        "slug": daily_problem_data.get("slug", ""),
+                        "title": daily_problem_data.get("title", ""),
+                        "id": daily_problem_data.get("id", "")
+                    }
+            
             # 获取所有活跃用户
             users = await self.db.get_all_active_users()
-            completed_users = []  # 已完成的用户
-            incomplete_users = []  # 未完成的用户
+            all_users = []  # 所有用户（包含详细信息）
             error_users = []  # 查询出错的用户
             
             for user in users:
@@ -162,6 +172,12 @@ class UserService:
                         continue
                     
                     ac_count = submissions["count"]
+                    solved_problems = [s["titleSlug"] for s in submissions["submissions"]]
+                    
+                    # 检查是否完成每日一题
+                    daily_completed = False
+                    if daily_problem and daily_problem["slug"] in solved_problems:
+                        daily_completed = True
                     
                     # 更新数据库记录
                     await self.db.add_daily_record(
@@ -169,21 +185,19 @@ class UserService:
                         leetcode_id=leetcode_id,
                         date=target_date.strftime("%Y-%m-%d"),
                         accepted_count=ac_count,
-                        problems_solved=",".join([s["titleSlug"] for s in submissions["submissions"]])
+                        problems_solved=",".join(solved_problems)
                     )
                     
-                    # 分类用户
+                    # 用户信息
                     user_info = {
                         "qq_id": qq_id,
                         "leetcode_id": leetcode_id,
                         "ac_count": ac_count,
-                        "problems": [s["title"] for s in submissions["submissions"]]
+                        "problems": [s["title"] for s in submissions["submissions"]],
+                        "daily_completed": daily_completed
                     }
                     
-                    if ac_count > 0:
-                        completed_users.append(user_info)
-                    else:
-                        incomplete_users.append(user_info)
+                    all_users.append(user_info)
                         
                 except Exception as e:
                     logger.error(f"检查用户 {leetcode_id} 提交记录失败: {e}")
@@ -193,11 +207,18 @@ class UserService:
                         "error": str(e)
                     })
             
+            # 按完成情况分类用户
+            completed_users = [u for u in all_users if u["ac_count"] > 0]
+            incomplete_users = [u for u in all_users if u["ac_count"] == 0]
+            daily_completed_users = [u for u in all_users if u["daily_completed"]]
+            
             return {
                 "date": target_date.strftime("%Y-%m-%d"),
                 "completed": completed_users,
                 "incomplete": incomplete_users,
                 "errors": error_users,
+                "daily_completed": daily_completed_users,
+                "daily_problem": daily_problem,
                 "total_users": len(users)
             }
             

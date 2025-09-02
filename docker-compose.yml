@@ -24,10 +24,13 @@ services:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./lagrange:/app/lagrange
+      - /etc/localtime:/etc/localtime:ro
+      - /etc/timezone:/etc/timezone:ro
     environment:
       - PYTHONPATH=/app
       - PYTHONUNBUFFERED=1
       - LEETCODE_API_URL=http://leetcode-query:8000
+      - TZ=Asia/Shanghai
     depends_on:
       leetcode-query:
         condition: service_healthy

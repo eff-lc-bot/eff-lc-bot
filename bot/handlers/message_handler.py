@@ -77,17 +77,33 @@ class MessageFormatter:
         completed = data["completed"]
         incomplete = data["incomplete"]
         errors = data["errors"]
+        daily_completed = data.get("daily_completed", [])
+        daily_problem = data.get("daily_problem")
         
         message_lines = [f"📅 {date} 今日战况"]
         
-        # 已完成的用户
-        if completed:
-            message_lines.append(f"\n✅ 已刷题 ({len(completed)}人):")
-            for user in completed:
-                problems_text = f"({user['ac_count']}题)" if user['ac_count'] > 0 else ""
-                message_lines.append(f"  • {user['leetcode_id']} {problems_text}")
+        # 每日一题信息
+        if daily_problem:
+            message_lines.append(f"\n🎯 每日一题: {daily_problem['id']}. {daily_problem['title']}")
+            message_lines.append(f"✅ 已完成每日一题 ({len(daily_completed)}人):")
+            if daily_completed:
+                for user in daily_completed:
+                    message_lines.append(f"  • {user['leetcode_id']}")
+            else:
+                message_lines.append("  (暂无)")
         
-        # 未完成的用户
+        # 今日刷题情况
+        message_lines.append(f"\n📊 今日刷题统计:")
+        
+        # 已刷题的用户
+        if completed:
+            message_lines.append(f"✅ 已刷题 ({len(completed)}人):")
+            for user in completed:
+                daily_icon = "🎯" if user.get('daily_completed', False) else ""
+                problems_text = f"{user['ac_count']}题"
+                message_lines.append(f"  • {user['leetcode_id']} ({problems_text}) {daily_icon}")
+        
+        # 未刷题的用户
         if incomplete:
             message_lines.append(f"\n❌ 未刷题 ({len(incomplete)}人):")
             for user in incomplete:
@@ -99,11 +115,17 @@ class MessageFormatter:
             for user in errors:
                 message_lines.append(f"  • {user['leetcode_id']}")
         
-        # 统计信息
+        # 总体统计信息
         total = len(completed) + len(incomplete) + len(errors)
         if total > 0:
             completion_rate = round(len(completed) / total * 100, 1)
-            message_lines.append(f"\n📊 完成率: {len(completed)}/{total} ({completion_rate}%)")
+            daily_rate = round(len(daily_completed) / total * 100, 1)
+            total_problems = sum(user['ac_count'] for user in completed)
+            
+            message_lines.append(f"\n📈 统计数据:")
+            message_lines.append(f"  刷题率: {len(completed)}/{total} ({completion_rate}%)")
+            message_lines.append(f"  每日一题完成率: {len(daily_completed)}/{total} ({daily_rate}%)")
+            message_lines.append(f"  今日总计: {total_problems} 题")
         
         return "\n".join(message_lines)
     
