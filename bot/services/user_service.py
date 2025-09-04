@@ -193,6 +193,7 @@ class UserService:
                         "qq_id": qq_id,
                         "leetcode_id": leetcode_id,
                         "ac_count": ac_count,
+                        "total_ac_count": submissions["total_ac_count"],  # 添加总正确提交次数
                         "problems": [s["title"] for s in submissions["submissions"]],
                         "daily_completed": daily_completed
                     }

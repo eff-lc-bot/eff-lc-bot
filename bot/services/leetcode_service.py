@@ -66,7 +66,11 @@ class LeetCodeService:
                 return {"error": "获取提交记录失败", "username": username}
             
             # 解析提交记录，筛选今日提交
-            daily_submissions = []
+            daily_submissions = []  # 存储去重后的提交记录
+            # 用于跟踪已添加的题目，确保每道题只算一次
+            added_problems = set()
+            # 统计总的正确提交次数（不去重）
+            total_ac_count = 0
             
             # 处理API返回的提交数据 (LeetCode-Query返回的是RecentSubmission数组)
             submissions = data if isinstance(data, list) else []
@@ -80,19 +84,26 @@ class LeetCodeService:
                     
                     # 获取题目信息 (在question对象中)
                     question = submission.get("question", {})
+                    title_slug = question.get("titleSlug", "")
                     
                     # recent_submissions返回的都是AC的提交，所以无需检查状态
                     # 只需要筛选指定日期的提交
                     if submission_date == target_date:
-                        daily_submissions.append({
-                            "title": question.get("title", ""),
-                            "titleSlug": question.get("titleSlug", ""),
-                            "timestamp": timestamp,
-                            "status": "Accepted",  # recent_submissions都是AC提交
-                            "lang": submission.get("lang", ""),
-                            "submissionId": submission.get("submissionId", "")
-                        })
+                        # 增加总的正确提交次数
+                        total_ac_count += 1
                         
+                        # 如果是该题当天的首次提交，则添加到去重列表
+                        if title_slug not in added_problems:
+                            added_problems.add(title_slug)
+                            daily_submissions.append({
+                                "title": question.get("title", ""),
+                                "titleSlug": title_slug,
+                                "timestamp": timestamp,
+                                "status": "Accepted",  # recent_submissions都是AC提交
+                                "lang": submission.get("lang", ""),
+                                "submissionId": submission.get("submissionId", "")
+                            })
+                            
                 except (ValueError, TypeError, KeyError) as e:
                     logger.warning(f"解析提交记录失败: {e}")
                     continue
@@ -100,8 +111,9 @@ class LeetCodeService:
             return {
                 "username": username,
                 "date": target_date.strftime("%Y-%m-%d"),
-                "submissions": daily_submissions,
-                "count": len(daily_submissions)
+                "submissions": daily_submissions,  # 去重后的提交记录
+                "count": len(daily_submissions),  # 去重后的题目数量
+                "total_ac_count": total_ac_count  # 总的正确提交次数（不去重）
             }
             
         except Exception as e:

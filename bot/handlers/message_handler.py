@@ -100,7 +100,8 @@ class MessageFormatter:
             message_lines.append(f"✅ 已刷题 ({len(completed)}人):")
             for user in completed:
                 daily_icon = "🎯" if user.get('daily_completed', False) else ""
-                problems_text = f"{user['ac_count']}题"
+                # 同时显示去重后的题目数量和总正确提交次数
+                problems_text = f"{user['ac_count']}题 ({user['total_ac_count']}提交)"
                 message_lines.append(f"  • {user['leetcode_id']} ({problems_text}) {daily_icon}")
         
         # 未刷题的用户
@@ -121,11 +122,12 @@ class MessageFormatter:
             completion_rate = round(len(completed) / total * 100, 1)
             daily_rate = round(len(daily_completed) / total * 100, 1)
             total_problems = sum(user['ac_count'] for user in completed)
+            total_submissions = sum(user['total_ac_count'] for user in completed)  # 计算总的提交次数
             
             message_lines.append(f"\n📈 统计数据:")
             message_lines.append(f"  刷题率: {len(completed)}/{total} ({completion_rate}%)")
             message_lines.append(f"  每日一题完成率: {len(daily_completed)}/{total} ({daily_rate}%)")
-            message_lines.append(f"  今日总计: {total_problems} 题")
+            message_lines.append(f"  今日总计: {total_problems} 题 ({total_submissions} 提交)")
         
         return "\n".join(message_lines)
     
